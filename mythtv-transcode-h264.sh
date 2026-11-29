@@ -2697,7 +2697,7 @@ echo "Filter chain = $VIDEO_FILTERCHAIN"
 #DECODE_APPEND="-resync_size 5242880"
 DECODE_APPEND="-resync_size 65536"
 # Thread queue size to 10MPackets
-DECODE_APPEND="${DECODE_APPEND} -thread_queue_size 10485760"
+#DECODE_APPEND="${DECODE_APPEND} -thread_queue_size 10485760"
 
 declare -a  ARG_DECODE_GENERAL_FLAGS
 unset ARG_DECODE_GENERAL_FLAGS[@]
