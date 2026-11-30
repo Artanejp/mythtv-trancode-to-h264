@@ -17,8 +17,8 @@ declare -a ARG_INPUT_PP
 unset ARG_INPUT_PP[@]
 
 # Queue size to 10MPackets.
-ARG_INPUT_PP+=(-thread_queue_size)
-ARG_INPUT_PP+=(10485760)
+#ARG_INPUT_PP+=(-thread_queue_size)
+#ARG_INPUT_PP+=(10485760)
 
 declare -a MUXER_OPTIONS
 unset MUXER_OPTIONS[@]

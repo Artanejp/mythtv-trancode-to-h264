@@ -8,8 +8,8 @@ declare -a INPUT_READING_PARAMETERS
 unset INPUT_READING_PARAMETERS[@]
 
 # Set thread queue size to 1MPackets.
-INPUT_READING_PARAMETERS+=(-thread_queue_size)
-INPUT_READING_PARAMETERS+=(1048576)
+#INPUT_READING_PARAMETERS+=(-thread_queue_size)
+#INPUT_READING_PARAMETERS+=(1048576)
 
 NUMA_NODES=""
 POOL_THREADS=5
@@ -94,9 +94,6 @@ SVTAV1_VARIANCE_OCTILE=-1
 SVTAV1_VARIANCE_BOOST_CURVE=-1
 SVTAV1_VARIANCE_BOOST_STRENGTH=-1
 
-
-
-
 typeset -i AV1_QUANT_UNDERSHOOT_PERCENT	# svtav1-params:undershoot-pct (25) 
 typeset -i AV1_QUANT_OVERSHOOT_PERCENT	# svtav1-params:overshoot-pct (25) 
 typeset -i AV1_QUANT_MAX_OVERSHOOT_PERCENT	# svtav1-params:mbr-overshoot-pct (50) 
@@ -124,11 +121,13 @@ HEAD_TITLE=""
 META_TITLE=""
 COMMENTS=""
 
+typeset -i APPEND_SUBTITLE_TO_TITLE
 typeset -i REPLACE_TITLE
 typeset -i REPLACE_HEADER
 typeset -i EPISODE_NUM
 
 APPEND_HEADER="NONE"
+APPEND_SUBTITLE_TO_TITLE=0
 REPLACE_HEADER=0
 REPLACE_TITLE=0
 EPISODE_NUM=1
@@ -296,6 +295,7 @@ __AWK_EPLIST_GETDEFINES="
 		__EP_FIELDS=0;
 		__TITLE_FIELDS=0;
 		FS=\"[\t ]+\";
+		#FS=\"\\t+\";
 	}
 	/@DEFINE.*\$/ {
 		if(GET_BEGIN == 0) {
@@ -312,13 +312,15 @@ __AWK_EPLIST_GETDEFINES="
 		if(GET_BEGIN == 0) {
 			if(match(\$2, \"EPISODES\")) {
 				delete __EPISODES_ARRAY;
-				FS=\"[\\t ]+\";
+				#FS=\"[\\t ]+\";
+				FS=\"\t+\";
 				GET_BEGIN=1;
 				GET_TITLE=0;
 			} else if(match(\$2, \"DEFINE\")) {
 				# GET TITLE
 				delete __TITLE_ARRAY;
 				FS=\"[\\t ]+\";
+				#FS=\"\\t+\";
 				GET_BEGIN=1;
 				GET_TITLE=1;		
 			} 
@@ -327,7 +329,8 @@ __AWK_EPLIST_GETDEFINES="
 	}	
 	/^@END/ {
 		if(GET_BEGIN != 0) {
-			FS=\" \";
+			#FS=\" \";
+			FS=\"[\t ]+\";
 			GET_BEGIN=0;
 			GET_TITLE=0;
 		}
@@ -395,6 +398,12 @@ __AWK_EPLIST_GETDEFINES="
 			printf(\"%s\", ans);
 		} else if(match(_TYPE, \"episode_num\")) {
 			ans=check_define(\"EPNUM\", __DEFSTR, __DEFNUM, __EPISODES_ARRAY, ans);
+			printf(\"%s\", ans);
+		} else if(match(_TYPE, \"season\")) {
+			ans=check_define(\"SEASON\", __DEFSTR, __DEFNUM, __EPISODES_ARRAY, ans);
+			printf(\"%s\", ans);
+		} else if(match(_TYPE, \"series\")) {
+			ans=check_define(\"SERIES\", __DEFSTR, __DEFNUM, __EPISODES_ARRAY, ans);
 			printf(\"%s\", ans);
 		}
 	}
@@ -1797,11 +1806,16 @@ EP_DESC=""
 EP_SUBTTL=""
 EP_DATE=""
 EP_EPNUM=""
+EP_SERIES=""
+EP_SEASON=""
+EP_DATA=""
 if [ -e "$EPISODES_LIST_FILE" ] ; then
 	EP_DESC=`cat "$EPISODES_LIST_FILE" | gawk -v _TYPE=description -v __EPNUM=${EPISODE_NUM} "${__AWK_EPLIST_GETDEFINES}"`
 	EP_SUBTTL=`cat "$EPISODES_LIST_FILE" | gawk -v _TYPE=title -v __EPNUM=${EPISODE_NUM} "${__AWK_EPLIST_GETDEFINES}"`
 	EP_DATE=`cat "$EPISODES_LIST_FILE" | gawk -v _TYPE=date -v __EPNUM=${EPISODE_NUM} "${__AWK_EPLIST_GETDEFINES}"`
 	EP_EPNUM=`cat "$EPISODES_LIST_FILE" | gawk -v _TYPE=episode_num -v __EPNUM=${EPISODE_NUM} "${__AWK_EPLIST_GETDEFINES}"`
+	EP_SERIES=`cat "$EPISODES_LIST_FILE" | gawk -v _TYPE=series -v __EPNUM=${EPISODE_NUM} "${__AWK_EPLIST_GETDEFINES}"`
+	EP_SEASON=`cat "$EPISODES_LIST_FILE" | gawk -v _TYPE=season -v __EPNUM=${EPISODE_NUM} "${__AWK_EPLIST_GETDEFINES}"`
 #	EP_DATA=`cat "$EPISODES_LIST_FILE"`
 #	echo "${EP_DATA}"
 #	echo "${EP_EPNUM}"
@@ -1810,28 +1824,44 @@ if [ -e "$EPISODES_LIST_FILE" ] ; then
 fi
 
 
+EPSTR_NUM=""
+if [ "__xxx__${EP_EPNUM}" != "__xxx__" ] ; then
+    EPSTR_NUM=${EP_EPNUM}
+else
+    EPSTR_NUM=`printf "%02d" ${EPISODE_NUM}`
+fi
+
 if [ "__x__${HEAD_TITLE}" = "__x__" ] ; then
-    EPSTR=""
     if [ "__x__${APPEND_HEADER}" = "__x__NUMERIC" ] ; then
-        EPSTR=`printf "%02d" ${EPISODE_NUM}`
-	TMP_BASE1="${HEAD_TITLE} #${EPSTR} " 
+	TMP_BASE1="${HEAD_TITLE} #${EPSTR_NUM} " 
     else
 	TMP_BASE1="${HEAD_TITLE}"
     fi
 else
-   EPSTR=`printf "%02d" ${EPISODE_NUM}`
-   TMP_BASE1="${HEAD_TITLE} #${EPSTR} "   
+   TMP_BASE1="${HEAD_TITLE} #${EPSTR_NUM} "   
    TMP_BASE2="${HEAD_TITLE}"   
 fi
 
+if [ "__x__${EP_SERIES}" != "__x__" ] ; then
+    ARG_METADATA+=(-metadata:g)
+    ARG_METADATA+=("series=${EP_SERIES}")
+fi
+if [ "__x__${EP_SEASON}" != "__x__" ] ; then
+    ARG_METADATA+=(-metadata:g)
+    ARG_METADATA+=("season=${EP_SEASON}")
+fi
+if [ "__x__${EPSTR_NUM}" != "__x__" ] ; then
+    ARG_METADATA+=(-metadata:g)
+    ARG_METADATA+=("episode_number=${EPSTR_NUM}")
+    ARG_METADATA+=(-metadata:g)
+    ARG_METADATA+=("episode=${EPSTR_NUM}")
+fi
 if [ "__x__${META_TITLE}" != "__x__" ] ; then
-    EPSTR=""
-	if [ "__x__${APPEND_HEADER}" = "__x__NUMERIC" ] ; then
-		EPSTR=`printf "%02d" ${EPISODE_NUM}`
-		ARG_TITLE="${META_TITLE} #${EPSTR}"
-	else
-		ARG_TITLE="${META_TITLE}"
-	fi
+    if [ "__x__${APPEND_HEADER}" = "__x__NUMERIC" ] ; then
+	ARG_TITLE="${META_TITLE} #${EPSTR_NUM}"
+    else
+        ARG_TITLE="${META_TITLE}"
+    fi
 fi    
 if [ "__x__${ARG_TITLE}" = "__x__" ] ; then
     if [ "__x__${TMP_BASE2}" != "__x__" ] ; then
@@ -1839,9 +1869,15 @@ if [ "__x__${ARG_TITLE}" = "__x__" ] ; then
     fi	
 fi
 
-
 if [ "__x__${EP_SUBTTL}" != "__x__" ] ; then
-	ARG_TITLE="${ARG_TITLE} 「${EP_SUBTTL}」"
+    ARG_TITLE="${ARG_TITLE} 「${EP_SUBTTL}」"
+    ARG_METADATA+=(-metadata:g)
+    ARG_METADATA+=("subtitle=${EP_SUBTTL}")
+fi
+
+if [ "__x__${EP_DATE}" != "__x__" ] ; then
+    ARG_METADATA+=(-metadata:g)
+    ARG_METADATA+=("date=${EP_DATE}")
 fi
 
 if [ ${REPLACE_TITLE} -ne 0 ] ; then
@@ -1922,11 +1958,15 @@ fi
 #fi
 
 if [ ${REPLACE_HEADER} -ne 0 ] ; then
+    if [ ${APPEND_SUBTITLE_TO_TITLE} -ne 0 ] ; then
 	if [ "__x__${EP_SUBTTL}" != "__x__" ] ; then
 		BASEFILE3="${TMP_BASE1}「${EP_SUBTTL}」"
 	else
 		BASEFILE3="${TMP_BASE1}"
 	fi
+    else
+	BASEFILE3="${TMP_BASE1}"
+    fi
 else 
    case "${APPEND_HEADER}" in
        NUMERIC )
@@ -1938,9 +1978,11 @@ else
        * )
          ;;
     esac
+    if [ ${APPEND_SUBTITLE_TO_TITLE} -ne 0 ] ; then
 	 if [ "__x__${EP_SUBTTL}" != "__x__" ] ; then
 		 BASEFILE3="${BASEFILE3}「${EP_SUBTTL}」"
 	 fi
+    fi
 fi
 
 if [ ${PASSTHROUGH_FPS} -ne 0 ] ; then
